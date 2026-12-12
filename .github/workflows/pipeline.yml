@@ -111,7 +111,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
              cd /home/${{ secrets.SERVER_USER }}/homelab/ansible
-             ansible-playbook ./playbooks/transaction-categorizer.yml -e "spikylin_tag=${{ steps.tag.outputs.tag }}"
+             ansible-playbook ./playbooks/transaction-categorizer.yml -e "tag=${{ steps.tag.outputs.tag }}"
       
       - name: Announce deployment
         run: |
