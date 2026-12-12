@@ -4,8 +4,6 @@ on:
   push:
     branches: [ "master", "main" ]
     tags: [ 'v*.*.*' ]
-  pull_request:
-    branches: [ "master", "main" ]
   workflow_dispatch:
 
 concurrency:
@@ -105,23 +103,6 @@ jobs:
           fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
 
-
-      - name: Create directory on remote server
-        uses: appleboy/ssh-action@v1.2.4
-        with:
-          host: 10.10.10.3
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            mkdir -p $HOME/transaction-categorizer
-
-      - name: Copy docker-compose.yml to remote server
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ./docker-compose.yml ${{ secrets.SERVER_USER }}@10.10.10.3:$HOME/transaction-categorizer/docker-compose.yml
-
       - name: Deploy via SSH Loopback
         uses: appleboy/ssh-action@v1.2.4
         with:
@@ -129,14 +110,9 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
-            export TAG=${{ steps.tag.outputs.tag }}
-            export IMAGE=${{ env.REGISTRY }}/${{ github.repository }}:$TAG
-            export GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY }}"
-            docker pull $IMAGE
-            docker ps -aq --filter "name=transaction-categorizer" | xargs -r docker rm -f
-            docker compose -f $HOME/transaction-categorizer/docker-compose.yml -p transaction-categorizer up -d --remove-orphans --force-recreate --no-build
-
+             cd /home/${{ secrets.SERVER_USER }}/homelab/ansible
+             ansible-playbook ./playbooks/transaction-categorizer.yml -e "spikylin_tag=${{ steps.tag.outputs.tag }}"
+      
       - name: Announce deployment
         run: |
           echo "Successfully deployed ${{ github.repository }}:${{ steps.tag.outputs.tag }} via SSH loopback"
